@@ -368,6 +368,7 @@ def get_media_dates_with_cdp(driver, url):
             logger.warning(f"{prefix} Error building favicon dictionary: {str(e)}")
         
         # Actively request favicon URLs to ensure they appear in CDP logs
+        favicon_logs = []
         if media_dict:
             logger.info(f"{prefix} Actively requesting {len(media_dict)} media URLs to ensure they're captured")
             for media_url, media_type in media_dict.items():
@@ -385,13 +386,44 @@ def get_media_dates_with_cdp(driver, url):
                     except Exception as e:
                         logger.warning(f"{prefix} Failed to trigger request for {media_url}: {str(e)}")
             
-            # Give the browser a moment to initiate these requests
-            time.sleep(0.5)
-        
-        # Limit the number of logs processed to prevent memory issues
+            # The performance log was already read above, so collect the log entries
+            # for these favicon requests as they arrive (otherwise they are never seen)
+            favicon_urls = {u for u, t in media_dict.items() if t == 'favicon'}
+            pending = set(favicon_urls)
+            favicon_request_ids = {}
+            deadline = time.time() + 3
+            while pending and time.time() < deadline:
+                time.sleep(0.25)
+                try:
+                    new_logs = driver.get_log('performance')
+                except Exception as e:
+                    logger.warning(f"{prefix} Failed to get favicon performance logs: {e}")
+                    break
+                favicon_logs.extend(new_logs)
+                for log in new_logs:
+                    try:
+                        msg = json.loads(log['message'])['message']
+                        params = msg.get('params', {})
+                        if msg.get('method') == 'Network.requestWillBeSent':
+                            req_url = params['request']['url']
+                            if req_url in favicon_urls:
+                                favicon_request_ids.setdefault(params['requestId'], req_url)
+                        elif msg.get('method') in ('Network.responseReceived', 'Network.loadingFailed'):
+                            done_url = favicon_request_ids.get(params.get('requestId'))
+                            if done_url and msg.get('method') == 'Network.loadingFailed':
+                                pending.discard(done_url)
+                            elif done_url and params.get('response', {}).get('status') not in (301, 302, 303, 307, 308):
+                                pending.discard(done_url)
+                    except (json.JSONDecodeError, KeyError):
+                        continue
+            if pending:
+                logger.info(f"{prefix} No favicon response captured within timeout for: {sorted(pending)}")
+
+        # Limit the number of page logs processed to prevent memory issues;
+        # always include the favicon request logs collected above
         max_logs = 2000
-        logs_to_process = logs[:max_logs] if len(logs) > max_logs else logs
-        logger.info(f"{prefix} Will process {len(logs_to_process)} of {len(logs)} log entries")
+        logs_to_process = (logs[:max_logs] if len(logs) > max_logs else logs) + favicon_logs
+        logger.info(f"{prefix} Will process {len(logs_to_process)} of {len(logs) + len(favicon_logs)} log entries")
         
         # Track request ID to original URL mapping for redirect handling
         request_id_to_original_url = {}
@@ -448,8 +480,8 @@ def get_media_dates_with_cdp(driver, url):
                                 # Determine media type: check if original request was for a favicon
                                 original_url = request_id_to_original_url.get(request_id, response_url)
                                 
-                                # Preserve 'favicon' type if the original URL was marked as such
-                                if original_url in media_dict and media_dict[original_url] == 'favicon':
+                                # Preserve 'favicon' type if the original or final URL was declared as one
+                                if media_dict.get(original_url) == 'favicon' or media_dict.get(response_url) == 'favicon':
                                     media_type = 'favicon'
                                     if original_url != response_url:
                                         logger.info(f"{prefix} Preserving 'favicon' type through redirect: {original_url} -> {response_url}")
