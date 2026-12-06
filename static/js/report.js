@@ -335,11 +335,15 @@ function statusRows(findings) {
     ]);
 }
 
+// Method and caveats, taken from the FAQ and About pages (templates/faq.md, about.md).
+// Keep this text in line with those pages rather than adding new claims here.
 const NOTES = [
-    'Domain registration (RDAP) is passive: it queries the registry for the TLD and does not contact the target site. A domain that lapsed and was re-registered may only show the latest registration.',
-    'SSL certificate history is passive: it reads Certificate Transparency logs via crt.sh. CT logging became widespread around 2013, so older sites may have earlier certificates that are not logged. Certificates can be backdated slightly, so a first certificate can appear just before registration.',
-    'Last-Modified headers are active: the target page is loaded in a headless browser. The header reflects the file on the server, not when the page was published. Re-uploading or CDN processing can reset it, and stock images can predate the site.',
-    'All dates are UTC. "Earliest evidence" is the oldest dated event across all sources and should be read together with the source it came from.',
+    'Passive: RDAP queries and SSL certificate history lookups are passive and do not interact directly with the target site. RDAP queries will query the relevant RDAP server for that TLD. SSL certificate history is obtained from crt.sh.',
+    'Active: Last-Modified header information requires an active connection to the target website. The tool does this by creating a headless browser session, connecting to the URL, and parsing the value of any Last-Modified headers in the response.',
+    'RDAP data may not be available for all TLDs. If a domain has expired and no longer has a current RDAP record then it is likely no data will be returned. The tool does not query historic registration databases, only live ones.',
+    'Certificate history depends on public CT logs. These have generally been available since 2013, but sites older than this may have been issued with certificates prior to this that do not appear in public CT logs.',
+    'Not all webservers choose to use Last-Modified headers. Last-Modified header timestamps are based on when the origin webserver believes that particular content was modified on the server. This tool does not collect image metadata.',
+    'The first SSL certificate can appear to predate the domain registration. SSL certificates only have a "Valid from" timestamp, which issuers may backdate (for example Let\'s Encrypt backdates by one hour). Some RDAP results also do not take breaks in domain ownership into account when determining the first registration date.',
     'Integrity: the SHA-256 value is calculated over the canonical JSON (sorted keys, no whitespace) of the fields tool, url, mode, analysed_at and results. The JSON export contains the same fields and hash so the results can be verified.'
 ];
 
