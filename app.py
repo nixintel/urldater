@@ -1,6 +1,7 @@
 print("Starting Flask app...")
 
 from flask import Flask, Blueprint, render_template, request, jsonify, send_file
+from werkzeug.exceptions import HTTPException
 import validators
 import logging
 import pandas as pd
@@ -44,6 +45,13 @@ def markdown_filter(text):
 # Global error handler to ensure all errors return JSON
 @app.errorhandler(Exception)
 def handle_exception(e):
+    # HTTP errors such as 404 (e.g. /robots.txt, /favicon.ico) keep their real
+    # status code and are not logged as unhandled exceptions
+    if isinstance(e, HTTPException):
+        logging.info(f"HTTP {e.code} for {request.method} {request.path}")
+        if request.path.startswith(('/analyze', '/export', '/search')):
+            return jsonify({'error': e.description}), e.code
+        return e
     logging.error(f"Unhandled exception: {str(e)}", exc_info=True)
     return jsonify({'error': 'An unexpected error occurred. Please try again later.'}), 500
 
