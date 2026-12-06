@@ -1,6 +1,5 @@
 // Interactive timeline (vis-timeline): one swim lane per data source,
 // zoom/pan, and links from events to their table rows.
-import { DataSet, Timeline } from 'https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.2.1/vis-timeline-graph2d.esm.js';
 import { SERIES, SERIES_ORDER } from './model.js';
 import { formatDateTime } from './dates.js';
 import { escapeHtml, highlightRow } from './data.js';
@@ -16,18 +15,46 @@ const FILTER_IDS = {
     image: 'showImages'
 };
 
+const VIS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.2.1/vis-timeline-graph2d.esm.js';
+
 let timeline = null;
 let groups = null;
 let earliestDate = null;
+let visLoader = null;
 
-export function createTimeline(events) {
+// vis-timeline is loaded on demand so that if its CDN is blocked, only the
+// timeline is lost and the rest of the app still works
+function loadVis() {
+    if (!visLoader) {
+        visLoader = import(VIS_URL).catch(error => {
+            visLoader = null; // allow a retry on the next analysis
+            throw error;
+        });
+    }
+    return visLoader;
+}
+
+export async function createTimeline(events) {
     const container = document.getElementById('visualization');
     const section = document.getElementById('timeline');
 
     destroyTimeline();
+    section.classList.remove('timeline-unavailable');
+    container.innerHTML = '';
 
     if (!events || !events.length) {
         section.style.display = 'none';
+        return;
+    }
+
+    let DataSet, Timeline;
+    try {
+        ({ DataSet, Timeline } = await loadVis());
+    } catch (error) {
+        debugError('Could not load the timeline library:', error);
+        section.style.display = 'block';
+        section.classList.add('timeline-unavailable');
+        container.innerHTML = '<div class="alert alert-warning mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>The timeline could not be shown because its library (from cdnjs.cloudflare.com) did not load. This is often caused by a content blocker. All results are still listed below.</div>';
         return;
     }
 

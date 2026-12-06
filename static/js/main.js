@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
         results.style.display = 'block';
 
         renderFindings(findings);
-        createTimeline(events);
+        createTimeline(events).catch(error => debugError('Timeline error:', error));
 
         if (norm.ran.includes('rdap')) {
             document.getElementById(SECTION_IDS.rdap).style.display = 'block';
@@ -150,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.resetToCleanState = resetToCleanState;
 
     searchForm.addEventListener('submit', handleSubmit);
+    window.__urldaterReady = true; // tells the fallback in index.html the app loaded
     document.getElementById('type-filter').addEventListener('change', filterHeadersResults);
     initReportExports();
 

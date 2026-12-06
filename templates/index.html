@@ -203,6 +203,26 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+    // If the app's scripts fail to load (stale cache, blocked CDN, content
+    // blocker), the Analyse button would otherwise silently do nothing.
+    (function () {
+        var loadErrors = [];
+        window.addEventListener('error', function (e) {
+            var src = e.target && (e.target.src || e.target.href);
+            loadErrors.push(src ? 'Failed to load ' + src : (e.message || 'Script error'));
+        }, true);
+        document.getElementById('searchForm').addEventListener('submit', function (e) {
+            if (window.__urldaterReady) return;
+            e.preventDefault();
+            var box = document.getElementById('error');
+            box.textContent = 'The page scripts did not load, so the analysis cannot start. Try a hard refresh (Ctrl+F5 or Cmd+Shift+R). '
+                + 'If you use a content blocker such as Brave Shields, allow scripts from cdnjs.cloudflare.com, cdn.jsdelivr.net, code.jquery.com and cdn.datatables.net.'
+                + (loadErrors.length ? ' Details: ' + loadErrors.slice(0, 3).join('; ') : '');
+            box.classList.remove('d-none');
+        });
+    })();
+</script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>

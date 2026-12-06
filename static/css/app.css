@@ -374,6 +374,11 @@ table.dataTable tbody tr { background-color: transparent !important; }
 /* ---------- Timeline ---------- */
 #timeline { display: none; }
 
+/* Timeline library failed to load: show only the explanation */
+#timeline.timeline-unavailable .timeline-toolbar,
+#timeline.timeline-unavailable .timeline-zoom,
+#timeline.timeline-unavailable .timeline-hint { display: none; }
+
 .timeline-toolbar {
     display: flex;
     flex-wrap: wrap;
