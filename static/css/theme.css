@@ -1,0 +1,131 @@
+/*
+ * URL Dater theme: "Slate & Teal"
+ * Design tokens for light and dark mode, mapped onto Bootstrap 5.3 variables.
+ * The active mode is set with data-bs-theme on <html> (see base.html / theme.js).
+ */
+
+:root,
+[data-bs-theme="light"] {
+    /* Surfaces */
+    --ud-bg: #F8FAFC;           /* slate-50  */
+    --ud-surface: #FFFFFF;
+    --ud-surface-2: #F1F5F9;    /* slate-100 */
+    --ud-border: #E2E8F0;       /* slate-200 */
+    --ud-border-strong: #CBD5E1;/* slate-300 */
+
+    /* Text */
+    --ud-text: #0F172A;         /* slate-900 */
+    --ud-text-muted: #64748B;   /* slate-500 */
+    --ud-heading: #0F172A;
+
+    /* Accent */
+    --ud-accent: #0D9488;       /* teal-600 */
+    --ud-accent-hover: #0F766E; /* teal-700 */
+    --ud-accent-soft: #CCFBF1;  /* teal-100 */
+    --ud-accent-contrast: #FFFFFF;
+    --ud-accent-rgb: 13, 148, 136;
+
+    /* Data series (colour-blind-safe set, distinct hue + lightness) */
+    --ud-rdap: #2563EB;         /* blue-600    */
+    --ud-cert: #DC2626;         /* red-600     */
+    --ud-favicon: #D97706;      /* amber-600   */
+    --ud-image: #059669;        /* emerald-600 */
+    --ud-series-text: #FFFFFF;
+
+    --ud-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
+    --ud-radius: 0.75rem;
+}
+
+[data-bs-theme="dark"] {
+    --ud-bg: #0F172A;           /* slate-900 */
+    --ud-surface: #1E293B;      /* slate-800 */
+    --ud-surface-2: #273449;
+    --ud-border: #334155;       /* slate-700 */
+    --ud-border-strong: #475569;/* slate-600 */
+
+    --ud-text: #E2E8F0;         /* slate-200 */
+    --ud-text-muted: #94A3B8;   /* slate-400 */
+    --ud-heading: #F8FAFC;
+
+    --ud-accent: #2DD4BF;       /* teal-400 */
+    --ud-accent-hover: #5EEAD4; /* teal-300 */
+    --ud-accent-soft: rgba(45, 212, 191, 0.14);
+    --ud-accent-contrast: #042F2E;
+    --ud-accent-rgb: 45, 212, 191;
+
+    --ud-rdap: #60A5FA;         /* blue-400    */
+    --ud-cert: #F87171;         /* red-400     */
+    --ud-favicon: #FBBF24;      /* amber-400   */
+    --ud-image: #34D399;        /* emerald-400 */
+    --ud-series-text: #0F172A;
+
+    --ud-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* Map tokens onto Bootstrap */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--ud-bg);
+    --bs-body-color: var(--ud-text);
+    --bs-secondary-color: var(--ud-text-muted);
+    --bs-tertiary-bg: var(--ud-surface-2);
+    --bs-border-color: var(--ud-border);
+    --bs-emphasis-color: var(--ud-heading);
+    --bs-heading-color: var(--ud-heading);
+    --bs-link-color: var(--ud-accent);
+    --bs-link-color-rgb: var(--ud-accent-rgb);
+    --bs-link-hover-color: var(--ud-accent-hover);
+    --bs-link-hover-color-rgb: var(--ud-accent-rgb);
+    --bs-primary: var(--ud-accent);
+    --bs-primary-rgb: var(--ud-accent-rgb);
+    --bs-focus-ring-color: rgba(var(--ud-accent-rgb), 0.3);
+}
+
+.btn-primary {
+    --bs-btn-color: var(--ud-accent-contrast);
+    --bs-btn-bg: var(--ud-accent);
+    --bs-btn-border-color: var(--ud-accent);
+    --bs-btn-hover-color: var(--ud-accent-contrast);
+    --bs-btn-hover-bg: var(--ud-accent-hover);
+    --bs-btn-hover-border-color: var(--ud-accent-hover);
+    --bs-btn-active-color: var(--ud-accent-contrast);
+    --bs-btn-active-bg: var(--ud-accent-hover);
+    --bs-btn-active-border-color: var(--ud-accent-hover);
+    --bs-btn-disabled-color: var(--ud-accent-contrast);
+    --bs-btn-disabled-bg: var(--ud-accent);
+    --bs-btn-disabled-border-color: var(--ud-accent);
+    --bs-btn-focus-shadow-rgb: var(--ud-accent-rgb);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--ud-accent);
+    --bs-btn-border-color: var(--ud-accent);
+    --bs-btn-hover-color: var(--ud-accent-contrast);
+    --bs-btn-hover-bg: var(--ud-accent);
+    --bs-btn-hover-border-color: var(--ud-accent);
+    --bs-btn-active-color: var(--ud-accent-contrast);
+    --bs-btn-active-bg: var(--ud-accent-hover);
+    --bs-btn-active-border-color: var(--ud-accent-hover);
+    --bs-btn-focus-shadow-rgb: var(--ud-accent-rgb);
+}
+
+.text-primary { color: var(--ud-accent) !important; }
+.spinner-border.text-primary { color: var(--ud-accent) !important; }
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--ud-accent);
+    box-shadow: 0 0 0 0.25rem rgba(var(--ud-accent-rgb), 0.25);
+}
+
+.form-check-input:checked {
+    background-color: var(--ud-accent);
+    border-color: var(--ud-accent);
+}
+
+.dropdown-menu {
+    --bs-dropdown-link-active-bg: var(--ud-accent);
+    --bs-dropdown-link-active-color: var(--ud-accent-contrast);
+}

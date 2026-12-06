@@ -1,234 +1,71 @@
-// Export functions
-async function prepareForExport() {
-    // Store current state of DataTables
-    const headersTable = $('#headers-table').DataTable();
-    const currentPage = headersTable.page();
-    const currentLength = headersTable.page.len();
-    
-    // Set to show all entries
-    headersTable.page.len(-1).draw();
-    
-    // Hide pagination and length controls
-    const clone = document.getElementById('results').cloneNode(true);
-    const paginationControls = clone.querySelectorAll('.dataTables_paginate, .dataTables_length, .dataTables_filter');
-    paginationControls.forEach(control => {
-        control.style.display = 'none';
-    });
-    
-    // Remove export buttons
-    const exportButtons = clone.querySelector('.mb-4.export-buttons');
-    if (exportButtons) {
-        exportButtons.remove();
-    }
-    
-    return {
-        clone,
-        restore: () => {
-            // Restore original state
-            headersTable.page.len(currentLength).page(currentPage).draw();
-        }
-    };
+// CSV exports. Data comes from window.lastResults (set by main.js) rather than the
+// DOM, so every row is exported regardless of table paging or filters.
+// PDF / PNG / JSON reports live in report.js.
+
+function currentDomain() {
+    const url = (window.lastResults && window.lastResults.url) || document.getElementById('url').value;
+    return url.replace(/^https?:\/\//, '').split('/')[0];
 }
 
-async function exportAsPNG() {
-    const exportSpinner = document.getElementById('export-spinner');
-    
-    try {
-        exportSpinner.style.display = 'inline-block';
-        
-        // Get the URL for the filename
-        const url = document.getElementById('url').value;
-        const domain = url.replace(/^https?:\/\//, '').split('/')[0];
-        const timestamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-        const filename = `${domain}_${timestamp}_results.png`;
-
-        // Prepare clone with all results visible
-        const { clone, restore } = await prepareForExport();
-        
-        // Temporarily append clone to document for html2canvas
-        clone.style.position = 'absolute';
-        clone.style.left = '-9999px';
-        document.body.appendChild(clone);
-        
-        // Wait a moment for the table to render fully
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Capture the clone as PNG
-        const canvas = await html2canvas(clone, {
-            scale: 2, // Higher quality
-            useCORS: true,
-            logging: false,
-            backgroundColor: '#ffffff',
-            windowWidth: 1920, // Force wider viewport
-            width: clone.scrollWidth, // Capture full width
-            height: clone.scrollHeight // Capture full height
-        });
-        
-        // Remove the clone
-        document.body.removeChild(clone);
-        
-        // Convert to blob and download
-        canvas.toBlob((blob) => {
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-        });
-        
-    } catch (error) {
-        console.error('Error exporting as PNG:', error);
-        alert('Error saving as PNG. Please try again.');
-    } finally {
-        restore(); // Restore original table state
-        exportSpinner.style.display = 'none';
-    }
+function isNotice(item) {
+    return !item || !!item.error || item.type === 'Error' || item.type === 'Info';
 }
 
-async function exportAsPDF() {
-    const exportSpinner = document.getElementById('export-spinner');
-    
-    try {
-        exportSpinner.style.display = 'inline-block';
-        
-        // Get the URL for the filename
-        const url = document.getElementById('url').value;
-        const domain = url.replace(/^https?:\/\//, '').split('/')[0];
-        const timestamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-        const filename = `${domain}_${timestamp}_results.pdf`;
+function csvRows(source) {
+    const norm = window.lastResults && window.lastResults.norm;
+    if (!norm) return [];
 
-        // Prepare clone with all results visible
-        const { clone, restore } = await prepareForExport();
-        
-        // Temporarily append clone to document for html2canvas
-        clone.style.position = 'absolute';
-        clone.style.left = '-9999px';
-        document.body.appendChild(clone);
-        
-        // Wait a moment for the table to render fully
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Capture the clone as canvas
-        const canvas = await html2canvas(clone, {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            backgroundColor: '#ffffff',
-            windowWidth: 1920, // Force wider viewport
-            width: clone.scrollWidth, // Capture full width
-            height: clone.scrollHeight // Capture full height
-        });
-        
-        // Remove the clone
-        document.body.removeChild(clone);
-        
-        // Convert canvas to PDF
-        const { jsPDF } = window.jspdf;
-        
-        // Calculate PDF dimensions to fit the content
-        const imgWidth = 595; // A4 width in points (72 DPI)
-        const imgHeight = (canvas.height * imgWidth) / canvas.width;
-        
-        const pdf = new jsPDF({
-            orientation: imgHeight > imgWidth ? 'portrait' : 'landscape',
-            unit: 'pt',
-            format: [Math.max(imgWidth, imgHeight), Math.min(imgWidth, imgHeight)]
-        });
-        
-        // Add the canvas as image to PDF with proper scaling
-        pdf.addImage(
-            canvas.toDataURL('image/png'),
-            'PNG',
-            0,
-            0,
-            imgWidth,
-            imgHeight,
-            '',
-            'FAST'
-        );
-        
-        // Save the PDF
-        pdf.save(filename);
-        
-    } catch (error) {
-        console.error('Error exporting as PDF:', error);
-        alert('Error saving as PDF. Please try again.');
-    } finally {
-        restore(); // Restore original table state
-        exportSpinner.style.display = 'none';
+    if (source === 'rdap') {
+        return norm.rdap.filter(item => !isNotice(item)).map(item => ({
+            type: item.type,
+            url: item.url,
+            time: item.type === 'Registered' ? (item.registered || item.last_modified) : (item.updated || item.last_modified)
+        }));
     }
+    if (source === 'certs') {
+        return norm.certs.filter(item => item && item['First Seen'] && !item.error).map(item => ({
+            type: item.type,
+            common_name: item['Common Name'],
+            first_seen: item['First Seen'],
+            valid_from: item['Valid From'],
+            source: item['Source']
+        }));
+    }
+    return norm.headers.filter(item => !isNotice(item)).map(item => ({
+        type: item.type,
+        url: item.url,
+        last_modified: item.last_modified
+    }));
 }
+
+async function downloadResponse(response, fallbackName) {
+    if (!response.ok) throw new Error('Export failed');
+    const disposition = response.headers.get('Content-Disposition');
+    const filename = disposition && disposition.includes('filename=')
+        ? disposition.split('filename=')[1].replace(/"/g, '')
+        : fallbackName;
+
+    const blob = await response.blob();
+    const href = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(href);
+    document.body.removeChild(a);
+}
+
 async function exportTable(type) {
-    const url = document.getElementById('url').value;
-    const domain = url.replace(/^https?:\/\//, '').split('/')[0];
-    let tableData;
-    
-    if (type === 'rdap') {
-        tableData = Array.from(document.getElementById('domain-results').children).map(row => {
-            // Extract only the type, URL, and time columns
-            const type = row.children[0].textContent;
-            const url = row.children[1].firstChild.href;
-            const time = row.children[2].textContent;
-            
-            return {
-                type: type,
-                url: url,
-                time: time
-            };
-        });
-    } else if (type === 'certs') {
-        tableData = Array.from(document.getElementById('ssl-certificate-results').children).map(row => ({
-            type: row.children[0].textContent,
-            common_name: row.children[1].textContent,
-            first_seen: row.children[2].textContent,
-            valid_from: row.children[3].textContent,
-            source: row.children[4].firstChild.href
-        }));
-    } else {
-        tableData = Array.from(document.getElementById('headers-results').children).map(row => ({
-            type: row.children[0].textContent,
-            url: row.children[1].firstChild.href,
-            last_modified: row.children[2].textContent
-        }));
-    }
-
+    const domain = currentDomain();
     try {
         const response = await fetch(`/export/${type}`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                domain: domain,
-                table_data: tableData
-            })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ domain, table_data: csvRows(type) })
         });
-        
-        if (!response.ok) throw new Error('Export failed');
-        
-        // Get the filename from the Content-Disposition header
-        const contentDisposition = response.headers.get('Content-Disposition');
-        let filename = '';
-        if (contentDisposition && contentDisposition.includes('filename=')) {
-            filename = contentDisposition.split('filename=')[1].replace(/"/g, '');
-        } else {
-            // Fallback filename format
-            const timestamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-            filename = `${domain}_${timestamp}_${type}.csv`;
-        }
-        
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
+        const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        await downloadResponse(response, `${domain}_${timestamp}_${type}.csv`);
     } catch (error) {
         console.error('Export error:', error);
         alert('Error exporting data');
@@ -236,83 +73,23 @@ async function exportTable(type) {
 }
 
 async function exportAll() {
-    const url = document.getElementById('url').value;
-    const domain = url.replace(/^https?:\/\//, '').split('/')[0];
-    
-    let data = {
-        domain: domain,
-        rdap_data: [],
-        headers_data: [],
-        cert_data: []
-    };
-    
-    // Collect all available data based on what's displayed
-    if (document.getElementById('domain-info').style.display !== 'none') {
-        data.rdap_data = Array.from(document.getElementById('domain-results').children).map(row => {
-            // Extract only the type, URL, and time columns
-            const type = row.children[0].textContent;
-            const url = row.children[1].firstChild.href;
-            const time = row.children[2].textContent;
-            
-            return {
-                type: type,
-                url: url,
-                time: time
-            };
-        });
-    }
-    
-    if (document.getElementById('headers-info').style.display !== 'none') {
-        data.headers_data = Array.from(document.getElementById('headers-results').children).map(row => ({
-            type: row.children[0].textContent,
-            url: row.children[1].firstChild.href,
-            last_modified: row.children[2].textContent
-        }));
-    }
-    
-    if (document.getElementById('ssl-certificate').style.display !== 'none') {
-        data.cert_data = Array.from(document.getElementById('ssl-certificate-results').children).map(row => ({
-            type: row.children[0].textContent,
-            common_name: row.children[1].textContent,
-            first_seen: row.children[2].textContent,
-            valid_from: row.children[3].textContent,
-            source: row.children[4].firstChild.href
-        }));
-    }
+    const domain = currentDomain();
+    const ran = (window.lastResults && window.lastResults.norm.ran) || [];
+    const data = { domain };
+    if (ran.includes('rdap')) data.rdap_data = csvRows('rdap');
+    if (ran.includes('headers')) data.headers_data = csvRows('headers');
+    if (ran.includes('certs')) data.cert_data = csvRows('certs');
 
     try {
         const response = await fetch('/export/all', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
-        
-        if (!response.ok) throw new Error('Export failed');
-        
-        // Get the filename from the Content-Disposition header
-        const contentDisposition = response.headers.get('Content-Disposition');
-        let filename = '';
-        if (contentDisposition && contentDisposition.includes('filename=')) {
-            filename = contentDisposition.split('filename=')[1].replace(/"/g, '');
-        } else {
-            // Fallback filename format
-            const timestamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-            filename = `${domain}_${timestamp}_all.zip`;
-        }
-        
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
+        const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        await downloadResponse(response, `${domain}_${timestamp}_all.zip`);
     } catch (error) {
         console.error('Export error:', error);
         alert('Error exporting data');
     }
-} 
+}

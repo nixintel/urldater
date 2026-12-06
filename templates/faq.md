@@ -58,7 +58,14 @@ The timeline view helps visualize the chronological relationship between:
 This can help establish how long a website has been active and identify recent changes. My original use case for this tool was to obtain reliable information for sites used for phishing, fraud, disinformation and other deceptive purposes. The tool provides timestamp information from reliable sources and helps to age a website or article much more accurately, regardless of any impersonation or deception by the target website.
 
 ### <a id="save-results"></a>How can I save my results?
-All results from your queries can be exported as CSV files. You can also export the webpage as a PNG or PDF.
+Use the **Export** menu above your results:
+
+- **PDF report**: a multi-page report with the analysis details, key findings, the status of each data source, a timeline, the full data tables and notes on method and caveats.
+- **PNG summary**: a single image with the key findings and timeline, useful for notes or slides.
+- **CSV (zip)**: all of the data as spreadsheets. Each table also has its own CSV button.
+- **JSON**: the raw results.
+
+The PDF and JSON exports both include a SHA-256 hash of the results (calculated over the canonical JSON of the tool, url, mode, analysed_at and results fields), so you can later check that a report matches the data it was produced from.
 
 ### <a id="no-modified-headers"></a>Why don't I see any data for the Last-Modified headers from the URL that I queried?
 Not all websites use Last-Modified headers, so this technique will not work for them.

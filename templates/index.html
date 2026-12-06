@@ -3,285 +3,74 @@
 {% block title %}Home{% endblock %}
 
 {% block extra_css %}
-<link href="https://cdn.datatables.net/1.10.18/media/css/jquery.dataTables.min.css" rel="stylesheet">
-
-<script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.2.1/vis-timeline-graph2d.esm.js"></script>
+<link href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/vis-timeline/8.2.1/vis-timeline-graph2d.min.css" rel="stylesheet" type="text/css" />
-<style>
-    .table { margin-top: 20px; }
-    #results { margin-top: 30px; }
-    /* ... rest of your existing styles ... */
-    .spinner-container {
-        display: none;
-        margin: 20px 0;
-        text-align: center;
-    }
-    .spinner-text {
-        margin-top: 10px;
-        font-style: italic;
-        color: #666;
-    }
-    .sort-button {
-        background: none;
-        border: none;
-        padding: 0 5px;
-        cursor: pointer;
-    }
-    .filter-controls {
-        margin-bottom: 15px;
-    }
-    .table-controls {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 15px;
-    }
-    #timeline {
-        display: none;
-        margin: 20px 0;
-        padding: 20px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-    }
-    #visualization {
-        height: 300px;
-    }
-    .timeline-rdap {
-        background-color: #007bff !important;
-        color: white !important;
-        border-color: #0056b3 !important;
-    }
-    .timeline-cert {
-        background-color: #dc3545 !important;
-        color: white !important;
-        border-color: #bd2130 !important;
-    }
-    .timeline-header {
-        background-color: #28a745 !important;
-        color: white !important;
-        border-color: #1e7e34 !important;
-    }
-    .timeline-favicon {
-        background-color: #ffc107 !important;
-        color: black !important;
-        border-color: #d39e00 !important;
-    }
-    .dataTables_wrapper .dataTables_filter {
-        float: right;
-        margin-bottom: 10px;
-    }
-    
-    .dataTables_wrapper .dataTables_length {
-        float: left;
-        margin-bottom: 10px;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button {
-        padding: 0.5em 1em;
-        margin-left: 2px;
-        border: 1px solid #ddd;
-        border-radius: 3px;
-        background-color: #fff;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background-color: #e9ecef;
-        border-color: #dee2e6;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-        background-color: #007bff;
-        border-color: #007bff;
-        color: white !important;
-    }
-    
-    /* Clear the float after the length and filter */
-    .dataTables_wrapper::after {
-        content: "";
-        display: table;
-        clear: both;
-    }
-    
-    /* Update the DataTables wrapper styles */
-    .dataTables_wrapper {
-        margin-top: 20px;
-    }
-    
-    /* Style for the entries info text */
-    .dataTables_info {
-        padding-top: 0.85em !important;
-        clear: both;
-        margin-bottom: 1em;
-    }
-    
-    /* Style for the pagination buttons */
-    .dataTables_wrapper .dataTables_paginate {
-        padding-top: 0.5em;
-        clear: both;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button {
-        padding: 0.5em 1em;
-        margin-left: 5px;
-        border: none;
-        border-radius: 4px;
-        background-color: #0d6efd !important;  /* Bootstrap primary color */
-        color: white !important;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background-color: #0b5ed7 !important;  /* Bootstrap primary hover color */
-        border: none;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
-        background-color: #6c757d !important;  /* Bootstrap secondary color */
-        opacity: 0.65;
-        cursor: not-allowed;
-    }
-    
-    /* Remove DataTables default button styles */
-    .dataTables_wrapper .dataTables_paginate .paginate_button:active,
-    .dataTables_wrapper .dataTables_paginate .paginate_button:focus {
-        box-shadow: none;
-        outline: none;
-    }
-    
-    /* Export buttons and indicators */
-    .btn-export, .export-btn, #exportAllBtn {
-        background-color: #007bff;
-        color: white;
-        transition: all 0.3s ease;
-    }
-    
-    .btn-export:hover, .export-btn:hover, #exportAllBtn:hover {
-        background-color: #0069d9;
-        color: white;
-        transform: translateY(-1px);
-    }
-
-    .btn-export i, .export-btn i {
-        margin-right: 5px;
-    }
-
-    #export-spinner {
-        width: 1.5rem;
-        height: 1.5rem;
-        margin-top: 5px;
-    }
-
-    #form-info {
-        background-color: #f8f9fa;
-        border: 1px solid #dee2e6;
-        border-radius: 4px;
-        padding: 20px;
-    }
-
-    #form-info h1 {
-        font-size: 1.5rem;
-        margin-bottom: 1rem;
-    }
-
-    #form-info ul {
-        margin-bottom: 1rem;
-    }
-
-    #form-info blockquote {
-        border-left: 4px solid #007bff;
-        padding-left: 1rem;
-        margin: 1rem 0;
-        color: #6c757d;
-    }
-
-    /* Export button colors */
-    .btn-export-png {
-        background-color: #28a745;
-    }
-    
-    .btn-export-png:hover {
-        background-color: #218838;
-    }
-    
-    .btn-export-pdf {
-        background-color: #dc3545;
-    }
-    
-    .btn-export-pdf:hover {
-        background-color: #c82333;
-    }
-
-    /* Export button container */
-    .export-buttons {
-        display: flex;
-        gap: 0.5rem;
-        align-items: center;
-    }
-
-    /* Disable export buttons during export */
-    .exporting {
-        pointer-events: none;
-        opacity: 0.7;
-    }
-</style>
 {% endblock %}
 
 {% block content %}
 <div class="container">
-    
-    <form id="searchForm" method="post" action="javascript:void(0);">
-        <div class="form-group">
-            <div class="input-group">
-                <input type="text" class="form-control" id="url" name="url" placeholder="Enter URL here..." required>
-                <button type="submit" class="btn btn-primary">Analyze</button>
+
+    <section class="hero">
+        <h1>When was this website created?</h1>
+        <p class="mb-0">Estimate a site's age from its domain registration, SSL certificate history and the Last-Modified dates of its images.</p>
+    </section>
+
+    <div class="ud-card">
+        <form id="searchForm" method="post" action="javascript:void(0);">
+            <label for="url" class="form-label visually-hidden">URL to analyse</label>
+            <div class="input-group search-input-group">
+                <span class="input-group-text"><i class="bi bi-globe2"></i></span>
+                <input type="text" class="form-control" id="url" name="url" placeholder="https://example.com/page" required autocomplete="url" inputmode="url">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i> Analyse</button>
             </div>
-        </div>
-        
-        <div class="form-group mt-3 d-flex flex-wrap gap-4">
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="searchType" id="rdapHeaders" value="rdap_headers" checked>
-                <label class="form-check-label" for="rdapHeaders">
-                    Domain + Last-Modified (skip crt.sh)
-                    <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip" data-bs-placement="top"
-                       title="Runs the RDAP domain history and last-modified header checks together, but skips the crt.sh certificate lookup. crt.sh is often slow or offline, so this is the fastest and most reliable combined check."></i>
-                </label>
+
+            <div class="mode-grid" role="radiogroup" aria-label="Analysis type">
+                <div>
+                    <input class="mode-input" type="radio" name="searchType" id="rdapHeaders" value="rdap_headers" checked>
+                    <label class="mode-card" for="rdapHeaders">
+                        <span class="mode-title">Domain + Last-Modified</span>
+                        <span class="mode-desc d-block">RDAP history and media Last-Modified headers together. Skips crt.sh, which is often slow or offline.</span>
+                        <span class="mode-tags"><span class="tag tag-recommended">Recommended</span><span class="tag">Passive + Active</span></span>
+                    </label>
+                </div>
+                <div>
+                    <input class="mode-input" type="radio" name="searchType" id="allTypes" value="all">
+                    <label class="mode-card" for="allTypes">
+                        <span class="mode-title">All analysis types</span>
+                        <span class="mode-desc d-block">Everything, including SSL certificate history from crt.sh. Slowest; may fail if crt.sh is down.</span>
+                        <span class="mode-tags"><span class="tag">Passive + Active</span></span>
+                    </label>
+                </div>
+                <div>
+                    <input class="mode-input" type="radio" name="searchType" id="rdapOnly" value="rdap">
+                    <label class="mode-card" for="rdapOnly">
+                        <span class="mode-title">Domain history only</span>
+                        <span class="mode-desc d-block">Registration and update dates from RDAP. Never contacts the target site.</span>
+                        <span class="mode-tags"><span class="tag">Passive</span></span>
+                    </label>
+                </div>
+                <div>
+                    <input class="mode-input" type="radio" name="searchType" id="certsOnly" value="certs">
+                    <label class="mode-card" for="certsOnly">
+                        <span class="mode-title">Certificate history only</span>
+                        <span class="mode-desc d-block">First SSL certificate from Certificate Transparency logs via crt.sh.</span>
+                        <span class="mode-tags"><span class="tag">Passive</span></span>
+                    </label>
+                </div>
+                <div>
+                    <input class="mode-input" type="radio" name="searchType" id="headersOnly" value="headers">
+                    <label class="mode-card" for="headersOnly">
+                        <span class="mode-title">Last-Modified only</span>
+                        <span class="mode-desc d-block">Loads the page and checks Last-Modified headers on its images and favicons.</span>
+                        <span class="mode-tags"><span class="tag">Active</span></span>
+                    </label>
+                </div>
             </div>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="searchType" id="allTypes" value="all">
-                <label class="form-check-label" for="allTypes">
-                    All Analysis Types
-                    <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip" data-bs-placement="top" 
-                       title="Performs all available checks: domain age via RDAP, SSL certificates history from crt.sh, and last-modified headers for all media files. These techniques are a mix of active and passive."></i>
-                </label>
-            </div>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="searchType" id="rdapOnly" value="rdap">
-                <label class="form-check-label" for="rdapOnly">
-                    Domain History Only
-                    <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip" data-bs-placement="top" 
-                       title="Checks domain registration and update history using RDAP data. This is a passive technique and will not interact with the target website."></i>
-                </label>
-            </div>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="searchType" id="certsOnly" value="certs">
-                <label class="form-check-label" for="certsOnly">
-                    Certificate History Only
-                    <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip" data-bs-placement="top" 
-                       title="Retrieves SSL certificate history from crt.sh database. This is a passive technique and will not interact with the target website."></i>
-                </label>
-            </div>
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="searchType" id="headersOnly" value="headers">
-                <label class="form-check-label" for="headersOnly">
-                    Last-Modified Headers Only
-                    <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip" data-bs-placement="top" 
-                       title="Checks last-modified dates for all media files (images, favicons) on the webpage. This is an active technique and will interact with the target website."></i>
-                </label>
-            </div>
-        </div>
-    </form>
+        </form>
+    </div>
 
     <!-- Form Info Section -->
-    <div id="form-info" class="mt-4">
+    <div id="form-info" class="ud-card">
         {% filter markdown %}
             {% include 'form_info.md' %}
         {% endfilter %}
@@ -292,34 +81,68 @@
         <div class="spinner-border text-primary" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
-        <div class="spinner-text">Analyzing URL... This may take a few moments.</div>
+        <div class="spinner-text">Analysing URL... This may take a few moments.</div>
     </div>
 
+    <div id="error" class="alert alert-danger d-none mt-4"></div>
+
     <div id="results" class="mt-4" style="display: none;">
-        <!-- Add URL title and Export All button at the top -->
-        <h2 class="mb-3">Results for URL: <span id="analyzed-url" class="text-primary"></span></h2>
-        <div class="mb-4 export-buttons">
-            <button class="btn btn-primary btn-export" onclick="exportAll()">
-                <i class="bi bi-file-earmark-arrow-down"></i> Export All Data
-            </button>
-            <button class="btn btn-success btn-export-png" onclick="exportAsPNG()">
-                <i class="bi bi-file-image"></i> Save as PNG
-            </button>
-            <button class="btn btn-danger btn-export-pdf" onclick="exportAsPDF()">
-                <i class="bi bi-file-pdf"></i> Save as PDF
-            </button>
-            <button id="newSearchBtn" class="btn btn-secondary" onclick="resetToCleanState()" style="display: none;">
-                <i class="bi bi-arrow-clockwise"></i> New Search
-            </button>
-            <div id="export-spinner" class="spinner-border text-primary" role="status" style="display: none;">
-                <span class="visually-hidden">Exporting...</span>
+        <div class="results-header">
+            <div>
+                <div class="eyebrow">Results for</div>
+                <h2 id="analyzed-url"></h2>
+                <div class="results-meta" id="results-meta"></div>
+            </div>
+            <div class="results-actions">
+                <div class="dropdown">
+                    <button class="btn btn-primary dropdown-toggle" type="button" id="exportMenu" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-download me-1"></i> Export
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="exportMenu">
+                        <li><button class="dropdown-item" id="exportPdfBtn"><i class="bi bi-file-earmark-pdf me-2"></i>PDF report</button></li>
+                        <li><button class="dropdown-item" id="exportPngBtn"><i class="bi bi-file-earmark-image me-2"></i>PNG summary</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><button class="dropdown-item" onclick="exportAll()"><i class="bi bi-filetype-csv me-2"></i>All data (CSV, zip)</button></li>
+                        <li><button class="dropdown-item" id="exportJsonBtn"><i class="bi bi-filetype-json me-2"></i>Raw results (JSON)</button></li>
+                    </ul>
+                </div>
+                <button id="newSearchBtn" class="btn btn-outline-secondary" onclick="resetToCleanState()" style="display: none;">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> New search
+                </button>
+                <div id="export-spinner" class="spinner-border spinner-border-sm text-primary" role="status" style="display: none;">
+                    <span class="visually-hidden">Exporting...</span>
+                </div>
             </div>
         </div>
 
-        <div id="domain-info" class="mt-4">
-            <h3>Domain Information</h3>
-            <div class="table-controls">
-                <button class="btn btn-primary" onclick="exportTable('rdap')">Export RDAP Data</button>
+        <div id="key-findings" class="findings-grid"></div>
+
+        <div id="timeline" class="ud-card">
+            <div class="ud-card-header">
+                <h3><i class="bi bi-clock-history"></i> Timeline</h3>
+                <div class="btn-group timeline-zoom" role="group" aria-label="Timeline zoom">
+                    <button type="button" class="btn btn-outline-secondary" id="tlZoomIn" title="Zoom in"><i class="bi bi-zoom-in"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" id="tlZoomOut" title="Zoom out"><i class="bi bi-zoom-out"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" id="tlFit" title="Fit all events"><i class="bi bi-arrows-angle-expand"></i> Fit</button>
+                    <button type="button" class="btn btn-outline-secondary" id="tlEarliest" title="Jump to earliest evidence"><i class="bi bi-skip-start"></i> Earliest</button>
+                </div>
+            </div>
+            <div class="timeline-toolbar">
+                <div class="timeline-filters">
+                    <label class="filter-chip"><input type="checkbox" id="showRdap" checked><span class="series-dot rdap"></span> Domain (RDAP)</label>
+                    <label class="filter-chip"><input type="checkbox" id="showCerts" checked><span class="series-dot cert"></span> SSL certificate</label>
+                    <label class="filter-chip"><input type="checkbox" id="showFavicons" checked><span class="series-dot favicon"></span> Favicons</label>
+                    <label class="filter-chip"><input type="checkbox" id="showImages" checked><span class="series-dot image"></span> Images</label>
+                </div>
+            </div>
+            <div id="visualization"></div>
+            <div class="timeline-hint"><i class="bi bi-mouse me-1"></i>Scroll to zoom, drag to pan. Click an event to find it in the tables below.</div>
+        </div>
+
+        <div id="domain-info" class="ud-card">
+            <div class="ud-card-header">
+                <h3><span class="series-dot rdap"></span> Domain registration</h3>
+                <button class="btn btn-sm btn-outline-primary" onclick="exportTable('rdap')"><i class="bi bi-filetype-csv me-1"></i> CSV</button>
             </div>
             <table class="table table-striped" id="domain-table">
                 <thead>
@@ -329,18 +152,16 @@
                         <th>Time</th>
                     </tr>
                 </thead>
-                <tbody id="domain-results">
-                </tbody>
+                <tbody id="domain-results"></tbody>
             </table>
         </div>
 
-        <!-- Certificate table with export button -->
-        <div id="ssl-certificate" class="mt-4">
-            <h3>SSL Certificate Information</h3>
-            <div class="table-controls">
-                <button class="btn btn-primary" onclick="exportTable('certs')">Export Certificate Data</button>
+        <div id="ssl-certificate" class="ud-card">
+            <div class="ud-card-header">
+                <h3><span class="series-dot cert"></span> SSL certificate history</h3>
+                <button class="btn btn-sm btn-outline-primary" onclick="exportTable('certs')"><i class="bi bi-filetype-csv me-1"></i> CSV</button>
             </div>
-            <table class="table table-striped">
+            <table class="table table-striped" id="ssl-certificate-table">
                 <thead>
                     <tr>
                         <th>Type</th>
@@ -350,21 +171,20 @@
                         <th>Source</th>
                     </tr>
                 </thead>
-                <tbody id="ssl-certificate-results">
-                </tbody>
+                <tbody id="ssl-certificate-results"></tbody>
             </table>
         </div>
 
-        <div id="headers-info" class="mt-4">
-            <h3>Last Modified Headers</h3>
-            <div class="table-controls">
-                <div>
-                    <button class="btn btn-primary" onclick="exportTable('headers')">Export Headers Data</button>
-                    <select id="type-filter" class="form-select d-inline-block w-auto ms-2">
-                        <option value="all">All Types</option>
+        <div id="headers-info" class="ud-card">
+            <div class="ud-card-header">
+                <h3><span class="series-dot image"></span> Last-Modified headers</h3>
+                <div class="d-flex gap-2 align-items-center">
+                    <select id="type-filter" class="form-select form-select-sm w-auto" aria-label="Filter by media type">
+                        <option value="all">All types</option>
                         <option value="favicon">Favicon</option>
                         <option value="image">Image</option>
                     </select>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportTable('headers')"><i class="bi bi-filetype-csv me-1"></i> CSV</button>
                 </div>
             </div>
             <table class="table table-striped" id="headers-table">
@@ -375,53 +195,17 @@
                         <th>Last Modified</th>
                     </tr>
                 </thead>
-                <tbody id="headers-results">
-                </tbody>
+                <tbody id="headers-results"></tbody>
             </table>
         </div>
     </div>
-
-    <!-- First, make sure the timeline container is properly structured -->
-    <div id="timeline" class="mt-4">
-        <h3>Timeline</h3>
-        <div class="mb-3">
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="showRdap" checked>
-                <label class="form-check-label" for="showRdap">
-                    <span class="badge bg-primary">Domain Registration Events</span>
-                </label>
-            </div>
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="showCerts" checked>
-                <label class="form-check-label" for="showCerts">
-                    <span class="badge bg-danger">First SSL Certificate</span>
-                </label>
-            </div>
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="showFavicons" checked>
-                <label class="form-check-label" for="showFavicons">
-                    <span class="badge bg-warning text-dark">Favicons</span>
-                </label>
-            </div>
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="showImages" checked>
-                <label class="form-check-label" for="showImages">
-                    <span class="badge bg-success">Images</span>
-                </label>
-            </div>
-        </div>
-        <div id="visualization"></div>
-    </div>
-
-    <div id="error" class="alert alert-danger d-none"></div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.datatables.net/1.10.24/js/jquery.dataTables.min.js"></script>
-<!-- Load our external JS files -->
-<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
-<script type="module" src="{{ url_for('static', filename='js/timeline.js') }}"></script>
-<script type="module" src="{{ url_for('static', filename='js/data.js') }}"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="{{ url_for('static', filename='js/export.js') }}"></script>
-{% endblock %} 
+<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% endblock %}

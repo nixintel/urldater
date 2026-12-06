@@ -1,307 +1,172 @@
 // Main application logic
-import { createTimeline } from './timeline.js';
+import { createTimeline, destroyTimeline } from './timeline.js';
 import { saveResults, loadResults, clearCache } from './cache.js';
-import { displayDomainResults, displayHeadersResults, displayCertificateResults, displayCertificateSkipped, filterHeadersResults } from './data.js';
+import {
+    displayDomainResults, displayHeadersResults, displayCertificateResults,
+    displayCertificateSkipped, filterHeadersResults, renderFindings
+} from './data.js';
+import { normalizeResults, buildEvents, computeFindings, MODE_LABELS } from './model.js';
+import { formatDateTime } from './dates.js';
+import { initReportExports } from './report.js';
 
-// Combined analysis modes and the data sources they include (mirrors MODES in app.py)
-const MODES = {
-    all: ['rdap', 'headers', 'certs'],
-    rdap_headers: ['rdap', 'headers']
-};
+const SECTION_IDS = { rdap: 'domain-info', headers: 'headers-info', certs: 'ssl-certificate' };
 
-// Wait for DOM and modules to load
-window.addEventListener('load', function() {
-    // Set copyright year
-    document.getElementById('copyright-year').textContent = new Date().getFullYear();
-
-    // Initialize all tooltips
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl)
-    });
-
+document.addEventListener('DOMContentLoaded', () => {
     debugLog('Page loaded');
-    
-    // Get DOM elements
+
     const searchForm = document.getElementById('searchForm');
     const spinner = document.getElementById('spinner');
     const results = document.getElementById('results');
     const errorDiv = document.getElementById('error');
     const urlInput = document.getElementById('url');
 
-    // Initialize DataTables
-    let domainTable = null;
-    let headersTable = null;
+    window.lastResults = null;
+    window.headerResults = [];
 
-    if (!searchForm) {
-        debugError('Search form not found!');
-        return;
+    function destroyTables() {
+        ['#domain-table', '#headers-table'].forEach(selector => {
+            if ($.fn.DataTable.isDataTable(selector)) $(selector).DataTable().destroy();
+        });
     }
 
-    debugLog('Form found:', searchForm);
-    
-    // 1. Define handler function first
-    const handleSubmit = async function(event) {
-        event.preventDefault();
-        debugLog('Form submitted');
-        
-        const url = urlInput.value;
-        const searchType = document.querySelector('input[name="searchType"]:checked').value;
-        
-        // Clear cache if the URL or search type is different from cached data
-        const cached = loadResults();
-        if (cached && (cached.url !== url || cached.searchType !== searchType)) {
-            clearCache();
-        }
-        
-        // Set the analyzed URL in the results title
-        document.getElementById('analyzed-url').textContent = url;
-        
-        debugLog('URL:', url);
-        debugLog('Search Type:', searchType);
-        
-        // Show spinner and hide previous results/errors and form info
-        spinner.style.display = 'block';
-        if (results) results.style.display = 'none';
-        if (errorDiv) errorDiv.classList.add('d-none');
-        document.getElementById('form-info').style.display = 'none';
-
-        // Clean up existing DataTables instances
-        if ($.fn.DataTable.isDataTable('#domain-table')) {
-            $('#domain-table').DataTable().destroy();
-        }
-        if ($.fn.DataTable.isDataTable('#headers-table')) {
-            $('#headers-table').DataTable().destroy();
-        }
-        
-        // Clear the global references
-        window.domainTable = null;
-        window.headersTable = null;
-        
-        // Clear all previous results and reset displays
-        document.getElementById('domain-results').innerHTML = '';
-        document.getElementById('headers-results').innerHTML = '';
-        document.getElementById('ssl-certificate-results').innerHTML = '';
-        document.getElementById('domain-info').style.display = 'none';
-        document.getElementById('headers-info').style.display = 'none';
-        document.getElementById('ssl-certificate').style.display = 'none';
+    function clearResultsDisplay() {
+        destroyTables();
+        destroyTimeline();
+        ['domain-results', 'headers-results', 'ssl-certificate-results', 'key-findings'].forEach(id => {
+            document.getElementById(id).innerHTML = '';
+        });
+        Object.values(SECTION_IDS).forEach(id => { document.getElementById(id).style.display = 'none'; });
         document.getElementById('timeline').style.display = 'none';
+        document.getElementById('visualization').innerHTML = '';
+        document.getElementById('type-filter').value = 'all';
+        window.lastResults = null;
+        window.headerResults = [];
+    }
+
+    function displayResults(url, data, searchType, analysedAt) {
+        const norm = normalizeResults(data, searchType);
+        const events = buildEvents(norm);
+        const findings = computeFindings(norm, events);
+
+        window.lastResults = { url, searchType, data, norm, events, findings, analysedAt };
+
+        document.getElementById('analyzed-url').textContent = url;
+        document.getElementById('results-meta').textContent =
+            `${MODE_LABELS[searchType] || searchType} · Analysed ${formatDateTime(analysedAt)}`;
+
+        // Show the container first so the timeline can measure its width
+        document.getElementById('newSearchBtn').style.display = 'inline-block';
+        document.getElementById('form-info').style.display = 'none';
+        document.querySelector('.hero').style.display = 'none';
+        results.style.display = 'block';
+
+        renderFindings(findings);
+        createTimeline(events);
+
+        if (norm.ran.includes('rdap')) {
+            document.getElementById(SECTION_IDS.rdap).style.display = 'block';
+            displayDomainResults(norm.rdap);
+        }
+
+        // In combined modes the certificate section is shown even when skipped,
+        // so it is clear crt.sh was not checked
+        if (norm.ran.includes('certs')) {
+            document.getElementById(SECTION_IDS.certs).style.display = 'block';
+            displayCertificateResults(norm.certs.length ? norm.certs : null);
+        } else if (norm.ran.length > 1) {
+            document.getElementById(SECTION_IDS.certs).style.display = 'block';
+            displayCertificateSkipped();
+        }
+
+        if (norm.ran.includes('headers')) {
+            document.getElementById(SECTION_IDS.headers).style.display = 'block';
+            displayHeadersResults(norm.headers);
+        }
+    }
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+
+        const url = urlInput.value.trim();
+        const searchType = document.querySelector('input[name="searchType"]:checked').value;
+        debugLog('Submitting', url, searchType);
+
+        const cached = loadResults();
+        if (cached && (cached.url !== url || cached.searchType !== searchType)) clearCache();
+
+        spinner.style.display = 'block';
+        results.style.display = 'none';
+        errorDiv.classList.add('d-none');
+        document.getElementById('form-info').style.display = 'none';
+        clearResultsDisplay();
 
         try {
-            debugLog('Sending request...');
             const response = await fetch('/analyze', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    url: url,
-                    searchType: searchType
-                })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url, searchType })
             });
 
-            debugLog('Response received:', response.status);
-            
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                let message = `HTTP error! status: ${response.status}`;
+                try { message = (await response.json()).error || message; } catch (e) { /* not JSON */ }
+                throw new Error(message);
             }
 
             const data = await response.json();
             debugLog('Data received:', data);
-            
-            // Save results to cache
+
             saveResults(url, searchType, data);
-            
-            // Display the results
-            displayResults(data, searchType);
-            
+            displayResults(url, data, searchType, new Date());
         } catch (error) {
             debugError('Error:', error);
-            
-            // Convert technical errors into user-friendly messages
-            let userMessage = 'An error occurred while analyzing the URL. ';
-            
-            if (error.message.includes('split')) {
-                userMessage += 'There was an issue processing the date information from the server.';
-            } else if (error.message.includes('undefined')) {
-                userMessage += 'Some required data was missing from the server response.';
-            } else if (error.message.includes('HTTP error')) {
+            let userMessage = 'An error occurred while analysing the URL. ';
+            if (error.message.includes('HTTP error')) {
                 userMessage += 'The server encountered an error. Please try again later.';
             } else {
                 userMessage += error.message;
             }
-            
             errorDiv.textContent = userMessage;
             errorDiv.classList.remove('d-none');
         } finally {
             spinner.style.display = 'none';
         }
-    };
+    }
 
-    // 2. Attach handlers immediately
-    searchForm.addEventListener('submit', handleSubmit);
-    document.getElementById('type-filter').addEventListener('change', filterHeadersResults);
-
-    // 3. Then initialize globals
-    window.domainResults = [];
-    window.certResults = [];
-    window.headerResults = [];
-    window.headersPagination = { currentPage: 1, perPage: 10 };
-    window.currentTimeline = null;
-
-    // Function to reset page to clean state
     function resetToCleanState() {
         debugLog('Resetting to clean state');
-        
-        // Hide the main results container first
-        const resultsContainer = document.getElementById('results');
-        if (resultsContainer) {
-            resultsContainer.style.display = 'none';
-        }
-        
-        // Clear all result containers
-        document.getElementById('domain-results').innerHTML = '';
-        document.getElementById('headers-results').innerHTML = '';
-        document.getElementById('ssl-certificate-results').innerHTML = '';
-        
-        // Hide all result sections
-        document.getElementById('domain-info').style.display = 'none';
-        document.getElementById('headers-info').style.display = 'none';
-        document.getElementById('ssl-certificate').style.display = 'none';
-        document.getElementById('timeline').style.display = 'none';
-        
-        // Clear the analyzed URL
+        results.style.display = 'none';
+        errorDiv.classList.add('d-none');
+        clearResultsDisplay();
         document.getElementById('analyzed-url').textContent = '';
-        
-        // Clear form
-        document.getElementById('url').value = '';
-        
-        // Clear cached results
+        document.getElementById('results-meta').textContent = '';
+        document.getElementById('newSearchBtn').style.display = 'none';
+        document.getElementById('form-info').style.display = '';
+        document.querySelector('.hero').style.display = '';
+        urlInput.value = '';
         clearCache();
-        
-        // Reset global variables
-        window.domainResults = [];
-        window.certResults = [];
-        window.headerResults = [];
-        window.currentTimeline = null;
-        
-        // Destroy any existing DataTables
-        if ($.fn.DataTable.isDataTable('#domain-table')) {
-            $('#domain-table').DataTable().destroy();
-        }
-        if ($.fn.DataTable.isDataTable('#headers-table')) {
-            $('#headers-table').DataTable().destroy();
-        }
-        
-        // Hide the New Search button
-        const newSearchBtn = document.getElementById('newSearchBtn');
-        if (newSearchBtn) {
-            newSearchBtn.style.display = 'none';
-        }
-        
-        // Clear any timeline visualization
-        const timelineContainer = document.getElementById('visualization');
-        if (timelineContainer) {
-            timelineContainer.innerHTML = '';
-        }
-        
-        // Reset timeline checkboxes to checked state
-        document.getElementById('showRdap').checked = true;
-        document.getElementById('showCerts').checked = true;
-        document.getElementById('showFavicons').checked = true;
-        document.getElementById('showImages').checked = true;
-        
-        debugLog('Clean state reset complete');
+        urlInput.focus();
     }
-    
-    // Make resetToCleanState globally accessible
     window.resetToCleanState = resetToCleanState;
 
-    // 4. Finally check cache - only load if explicitly requested
+    searchForm.addEventListener('submit', handleSubmit);
+    document.getElementById('type-filter').addEventListener('change', filterHeadersResults);
+    initReportExports();
+
+    // Only restore cached results when explicitly requested
     const cached = loadResults();
-    const urlParams = new URLSearchParams(window.location.search);
-    const loadCached = urlParams.get('loadCached') === 'true';
-    
+    const loadCached = new URLSearchParams(window.location.search).get('loadCached') === 'true';
     if (cached && loadCached) {
         debugLog('Loading cached results');
         urlInput.value = cached.url;
-        document.querySelector(`input[name="searchType"][value="${cached.searchType}"]`).checked = true;
-        displayResults(cached.data, cached.searchType);
+        const radio = document.querySelector(`input[name="searchType"][value="${CSS.escape(cached.searchType)}"]`);
+        if (radio) radio.checked = true;
+        displayResults(cached.url, cached.data, cached.searchType, new Date(cached.timestamp));
     } else {
-        // Show clean landing page
-        debugLog('Showing clean landing page');
-        resetToCleanState();
+        clearCache();
     }
 
-    // Handle Home navigation - clear cached results when navigating to home
+    // Clear cached results when navigating Home
     const homeLink = document.querySelector('a[href="/"]');
-    if (homeLink) {
-        homeLink.addEventListener('click', function(e) {
-            debugLog('Home link clicked - clearing cached results');
-            clearCache();
-            // The page will reload and show clean state
-        });
-    }
-
-    function displayResults(data, searchType) {
-        // Create timeline and update checkboxes
-        createTimeline(data);
-        
-        // Show results based on search type
-        if (MODES[searchType]) {
-            const sources = MODES[searchType];
-
-            // Handle RDAP results
-            if (sources.includes('rdap')) {
-                document.getElementById('domain-info').style.display = 'block';
-                displayDomainResults(data.rdap);
-            }
-
-            // Handle Headers results
-            if (sources.includes('headers')) {
-                document.getElementById('headers-info').style.display = 'block';
-                displayHeadersResults(data.headers);
-            }
-
-            // Handle Certificate results
-            document.getElementById('ssl-certificate').style.display = 'block';
-            if (!sources.includes('certs')) {
-                displayCertificateSkipped();
-            } else if (data.certs && Array.isArray(data.certs) && data.certs.length > 0) {
-                displayCertificateResults(data.certs);
-            } else if (data.certs && data.certs.error) {
-                // Handle error object from crt.sh
-                displayCertificateResults([data.certs]);
-            } else {
-                // Handle case where certs data is missing or empty
-                displayCertificateResults(null);
-            }
-        } else if (searchType === 'rdap' && data) {
-            document.getElementById('domain-info').style.display = 'block';
-            displayDomainResults(data);
-        } else if (searchType === 'headers' && data) {
-            document.getElementById('headers-info').style.display = 'block';
-            displayHeadersResults(data);
-        } else if (searchType === 'certs') {
-            document.getElementById('ssl-certificate').style.display = 'block';
-            // Handle both array and error object formats
-            if (Array.isArray(data)) {
-                displayCertificateResults(data);
-            } else if (data && (data.error || data.status === 'Service Unavailable')) {
-                // Handle error object format
-                displayCertificateResults([data]);
-            } else {
-                displayCertificateResults(null);
-            }
-        }
-        
-        // Show the New Search button when results are displayed
-        const newSearchBtn = document.getElementById('newSearchBtn');
-        if (newSearchBtn) {
-            newSearchBtn.style.display = 'inline-block';
-        }
-        
-        results.style.display = 'block';
-    }
+    if (homeLink) homeLink.addEventListener('click', () => clearCache());
 });
