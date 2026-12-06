@@ -65,7 +65,8 @@ export function createTimeline(events) {
     const first = events[0].date.getTime();
     const last = events[events.length - 1].date.getTime();
     const span = Math.max(last - first, 30 * DAY);
-    const pad = Math.max(span * 0.15, 15 * DAY);
+    // Generous bounds so box labels near either end are never clipped
+    const pad = Math.max(span * 0.5, 365 * DAY);
     earliestDate = events[0].date;
 
     const options = {
@@ -75,9 +76,7 @@ export function createTimeline(events) {
         zoomMin: HOUR,
         zoomMax: 40 * YEAR,
         min: new Date(first - pad),
-        max: new Date(Math.min(last + pad, Date.now() + 30 * DAY)),
-        start: new Date(first - pad),
-        end: new Date(last + pad),
+        max: new Date(last + pad),
         groupOrder: 'order',
         // One row per lane: dense media events overlap and separate as you zoom in
         stack: false,
@@ -88,6 +87,8 @@ export function createTimeline(events) {
 
     try {
         timeline = new Timeline(container, items, groups, options);
+        // fit() accounts for the rendered width of box items
+        timeline.fit({ animation: false });
 
         timeline.addCustomTime(earliestDate, 'earliest');
         timeline.setCustomTimeMarker('Earliest evidence', 'earliest', false);
