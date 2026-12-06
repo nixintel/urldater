@@ -74,12 +74,17 @@ async def get_certificate_json(domain):
                         'message': 'No SSL certificate history found for this domain.'
                     }
                 
-                # Sort by entry_timestamp to get the oldest certificate
-                certs.sort(key=lambda x: x['entry_timestamp'])
+                # crt.sh no longer always includes entry_timestamp (CT log entry time)
+                # in its JSON output, so fall back to not_before (validity start)
+                def first_seen(cert):
+                    return cert.get('entry_timestamp') or cert['not_before']
+
+                # Sort to get the oldest certificate
+                certs.sort(key=first_seen)
                 oldest_cert = certs[0]
-                
+
                 # Convert dates to the standard format: DD-MM-YYYY HH:MM:SS UTC
-                entry_date = datetime.fromisoformat(oldest_cert['entry_timestamp'].replace('Z', '+00:00'))
+                entry_date = datetime.fromisoformat(first_seen(oldest_cert).replace('Z', '+00:00'))
                 valid_from = datetime.fromisoformat(oldest_cert['not_before'].replace('Z', '+00:00'))
                 
                 cert_data = {
