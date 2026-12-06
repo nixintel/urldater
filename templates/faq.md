@@ -29,7 +29,7 @@ The tool uses a combination of techniques:
 - Certificate Transparency logs (via [crt.sh](https://crt.sh)) for SSL certificate history  
 - HTTP header analysis for media file timestamps  
 
-You can choose to run all analyses or focus on specific types using the radio buttons.
+You can choose to run all analyses, run domain registration and Last-Modified checks together without crt.sh (the default), or focus on a single technique using the radio buttons.
 
 ### <a id="active-passive"></a>Is this tool active or passive?
 The tool uses both active and passive techniques:  
@@ -87,7 +87,7 @@ SSL certificates are a highly reliable source of open data. Since about 2013 eve
 ### <a id="slow-data"></a>Why does it take so long to get data?
 The SSL certificate data is obtained via [crt.sh](https://crt.sh). The site is sometimes slow or unavailable and this is reflected in the analysis time. If crt.sh is down or taking an excessively long time to return data then URL Dater will abandon the query and notify you in the browser.
 
-If you'd rather not get SSL data you can run the domain registration and Last-Modified header modules separately.
+If you'd rather not wait for SSL data, choose **Domain + Last-Modified (skip crt.sh)**. This is the default mode: it runs the domain registration and Last-Modified header checks together and never contacts crt.sh. Choose **All Analysis Types** or **Certificate History Only** when you want the certificate history as well.
 
 ### <a id="publication-timestamps"></a>Why not use article publication timestamps?
 It is [very easy](https://www.admincolumns.com/change-date-on-wordpress-post/) to retrospectively change or alter publication timestamps on website content after an article has been created. While the majority of sites do not do this, some deceptive sites manually alter publication timestamps to make websites appear older than they really are. 

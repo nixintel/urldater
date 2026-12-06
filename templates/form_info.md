@@ -6,7 +6,7 @@ URL Dater helps you determine when a webpage or website was first created. It al
 - **SSL Certificates**: Reviews historical SSL certificate data from certificate transparency logs
 - **Last Modified Headers**: Examines timestamps on images embedded in a webpage
 
-Select your preferred analysis method using the radio buttons above. For most comprehensive results, leave **"All Analysis Types"** selected.
+Select your preferred analysis method using the radio buttons above. The default, **"Domain + Last-Modified (skip crt.sh)"**, is the fastest and most reliable combined check. For the most comprehensive results, including SSL certificate history from crt.sh, select **"All Analysis Types"**.
 
 For more information please read the [FAQ](/faq) or read my [original blog post](https://nixintel.info/osint-tools/calculating-website-age-tracking-changes-with-url-dater/) that explains the URLDater in more detail.
 

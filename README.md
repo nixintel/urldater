@@ -44,5 +44,5 @@ Before filing any kind of bug report please ensure you have read the [FAQ](https
 
 - The online demo version of URL Dater can struggle to load very large web pages when trying to retrieve Last-Modified headers and may timeout. This is a limitation of running on a lightweight web server. For better performance I recommend self-hosting.
 
-- [Crt.sh](https://crt.sh) is used to retrieve SSL certificate information. It is occasionally unstable, offline, or suffers from slow performance. This in turn impacts the speed and availability of URL Dater results. Short of switching to a paid commercial API for certificate data I can't think of an easy way to work around it.
+- [Crt.sh](https://crt.sh) is used to retrieve SSL certificate information. It is occasionally unstable, offline, or suffers from slow performance. This in turn impacts the speed and availability of URL Dater results. Short of switching to a paid commercial API for certificate data I can't think of an easy way to work around it. To avoid waiting on crt.sh, use the default **Domain + Last-Modified (skip crt.sh)** mode, which runs the RDAP and Last-Modified checks together without contacting crt.sh.
 

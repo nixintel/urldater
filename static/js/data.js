@@ -1,4 +1,16 @@
 // Data handling functions
+
+// Escape text from remote sources (scraped URLs, server messages) before inserting as HTML
+export function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+}
+
+// Only allow http(s) links from remote data
+function safeHref(value) {
+    return /^https?:\/\//i.test(String(value || '')) ? escapeHtml(value) : '#';
+}
 export function displayDomainResults(data) {
     const tbody = document.getElementById('domain-results');
     tbody.innerHTML = '';
@@ -24,7 +36,7 @@ export function displayDomainResults(data) {
             <td colspan="3">
                 <div class="alert alert-warning mb-0">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <strong>RDAP Service Notice:</strong> ${data[0].error}
+                    <strong>RDAP Service Notice:</strong> ${escapeHtml(data[0].error)}
                 </div>
             </td>
         `;
@@ -51,9 +63,9 @@ export function displayDomainResults(data) {
         
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td>${item.type}</td>
-            <td><a href="${item.url}" target="_blank">${item.url}</a></td>
-            <td data-order="${timestamp}">${dateStr}</td>
+            <td>${escapeHtml(item.type)}</td>
+            <td><a href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.url)}</a></td>
+            <td data-order="${timestamp}">${escapeHtml(dateStr)}</td>
         `;
         tbody.appendChild(row);
     });
@@ -120,7 +132,7 @@ export function displayHeadersResults(data) {
             <td colspan="3">
                 <div class="alert ${alertClass} mb-0">
                     <i class="bi ${icon} me-2"></i>
-                    <strong>Headers Service Notice:</strong> ${data[0].error || data[0].message}
+                    <strong>Headers Service Notice:</strong> ${escapeHtml(data[0].error || data[0].message)}
                 </div>
             </td>
         `;
@@ -171,9 +183,9 @@ export function displayHeadersResults(data) {
             
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td>${item.type || 'Unknown'}</td>
-                <td><a href="${item.url || '#'}" target="_blank">${item.url || 'No URL available'}</a></td>
-                <td data-order="${timestamp}">${formattedDate}</td>
+                <td>${escapeHtml(item.type || 'Unknown')}</td>
+                <td><a href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.url || 'No URL available')}</a></td>
+                <td data-order="${timestamp}">${escapeHtml(formattedDate)}</td>
             `;
             tbody.appendChild(row);
         } catch (error) {
@@ -245,7 +257,7 @@ export function displayCertificateResults(data) {
                 <td colspan="5" class="text-warning">
                     <div class="alert alert-warning mb-0">
                         <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                        <strong>Certificate Service Notice:</strong> ${errorMessage}
+                        <strong>Certificate Service Notice:</strong> ${escapeHtml(errorMessage)}
                     </div>
                 </td>
             `;
@@ -255,11 +267,11 @@ export function displayCertificateResults(data) {
             data.forEach(item => {
                 const row = document.createElement('tr');
                 row.innerHTML = `
-                    <td>${item.type}</td>
-                    <td>${item['Common Name'] || 'N/A'}</td>
-                    <td>${item['First Seen'] || 'N/A'}</td>
-                    <td>${item['Valid From'] || 'N/A'}</td>
-                    <td>${item['Source'] ? `<a href="${item['Source']}" target="_blank">View Certificate</a>` : 'N/A'}</td>
+                    <td>${escapeHtml(item.type)}</td>
+                    <td>${escapeHtml(item['Common Name'] || 'N/A')}</td>
+                    <td>${escapeHtml(item['First Seen'] || 'N/A')}</td>
+                    <td>${escapeHtml(item['Valid From'] || 'N/A')}</td>
+                    <td>${item['Source'] ? `<a href="${safeHref(item['Source'])}" target="_blank" rel="noopener">View Certificate</a>` : 'N/A'}</td>
                 `;
                 tbody.appendChild(row);
             });
@@ -282,6 +294,18 @@ export function displayCertificateResults(data) {
     }
     
     document.getElementById('ssl-certificate').style.display = 'block';
+}
+
+export function displayCertificateSkipped() {
+    const tbody = document.getElementById('ssl-certificate-results');
+    tbody.innerHTML = `
+        <tr><td colspan="5">
+            <div class="alert alert-secondary mb-0">
+                <i class="bi bi-skip-forward-circle me-2"></i>
+                Certificate history (crt.sh) was skipped for this analysis. Select <strong>All Analysis Types</strong> or <strong>Certificate History Only</strong> to include it.
+            </div>
+        </td></tr>
+    `;
 }
 
 export function filterHeadersResults() {

@@ -1,7 +1,13 @@
 // Main application logic
 import { createTimeline } from './timeline.js';
 import { saveResults, loadResults, clearCache } from './cache.js';
-import { displayDomainResults, displayHeadersResults, displayCertificateResults } from './data.js';
+import { displayDomainResults, displayHeadersResults, displayCertificateResults, displayCertificateSkipped, filterHeadersResults } from './data.js';
+
+// Combined analysis modes and the data sources they include (mirrors MODES in app.py)
+const MODES = {
+    all: ['rdap', 'headers', 'certs'],
+    rdap_headers: ['rdap', 'headers']
+};
 
 // Wait for DOM and modules to load
 window.addEventListener('load', function() {
@@ -133,8 +139,9 @@ window.addEventListener('load', function() {
         }
     };
 
-    // 2. Attach handler immediately
+    // 2. Attach handlers immediately
     searchForm.addEventListener('submit', handleSubmit);
+    document.getElementById('type-filter').addEventListener('change', filterHeadersResults);
 
     // 3. Then initialize globals
     window.domainResults = [];
@@ -202,7 +209,8 @@ window.addEventListener('load', function() {
         // Reset timeline checkboxes to checked state
         document.getElementById('showRdap').checked = true;
         document.getElementById('showCerts').checked = true;
-        document.getElementById('showHeaders').checked = true;
+        document.getElementById('showFavicons').checked = true;
+        document.getElementById('showImages').checked = true;
         
         debugLog('Clean state reset complete');
     }
@@ -241,24 +249,26 @@ window.addEventListener('load', function() {
         createTimeline(data);
         
         // Show results based on search type
-        if (searchType === 'all') {
-            // Always show all sections in 'all' mode
-            document.getElementById('domain-info').style.display = 'block';
-            document.getElementById('headers-info').style.display = 'block';
-            document.getElementById('ssl-certificate').style.display = 'block';
+        if (MODES[searchType]) {
+            const sources = MODES[searchType];
 
             // Handle RDAP results
-            if (data.rdap) {
+            if (sources.includes('rdap')) {
+                document.getElementById('domain-info').style.display = 'block';
                 displayDomainResults(data.rdap);
             }
 
             // Handle Headers results
-            if (data.headers) {
+            if (sources.includes('headers')) {
+                document.getElementById('headers-info').style.display = 'block';
                 displayHeadersResults(data.headers);
             }
 
             // Handle Certificate results
-            if (data.certs && Array.isArray(data.certs) && data.certs.length > 0) {
+            document.getElementById('ssl-certificate').style.display = 'block';
+            if (!sources.includes('certs')) {
+                displayCertificateSkipped();
+            } else if (data.certs && Array.isArray(data.certs) && data.certs.length > 0) {
                 displayCertificateResults(data.certs);
             } else if (data.certs && data.certs.error) {
                 // Handle error object from crt.sh

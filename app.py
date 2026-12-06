@@ -71,6 +71,119 @@ def index():
         logging.error(f"Error rendering template: {str(e)}")
         return f"Error: {str(e)}", 500
 
+# Combined analysis modes: mode name -> data sources run concurrently.
+# 'rdap_headers' skips crt.sh entirely, which is useful when crt.sh is offline.
+MODES = {
+    'all': ['rdap', 'headers', 'certs'],
+    'rdap_headers': ['rdap', 'headers'],
+}
+
+
+async def fetch_rdap(url, domain):
+    try:
+        results = await get_domain_info_async(domain)
+        return results if results else [{
+            'type': 'Error',
+            'error': 'No RDAP data could be found.'
+        }]
+    except Exception as e:
+        logging.error(f"Error getting RDAP data: {str(e)}")
+        return [{
+            'type': 'Error',
+            'error': f'Error retrieving RDAP data: {str(e)}'
+        }]
+
+
+async def fetch_headers(url, domain):
+    try:
+        results = await get_media_dates(url)
+        return results if results else [{
+            'type': 'Error',
+            'error': 'No header data could be found.'
+        }]
+    except Exception as e:
+        logging.error(f"Error getting headers data: {str(e)}")
+        return [{
+            'type': 'Error',
+            'error': f'Error retrieving header data: {str(e)}'
+        }]
+
+
+async def fetch_certs(url, domain):
+    try:
+        # On failure cert_data carries the error from certs.py
+        success, cert_data = await get_first_certificate(domain)
+        return [cert_data]
+    except Exception as e:
+        logging.error(f"Error getting certificate data: {str(e)}")
+        return [{
+            'type': 'SSL Certificate',
+            'error': 'Unable to retrieve certificate data',
+            'status': 'Error',
+            'message': 'The certificate service is currently unavailable. Please try again later.'
+        }]
+
+
+SOURCE_FETCHERS = {
+    'rdap': fetch_rdap,
+    'headers': fetch_headers,
+    'certs': fetch_certs,
+}
+
+
+async def run_sources(url, domain, sources):
+    """Run the given data sources concurrently, falling back to sequential
+    execution on timeout or error. Returns a dict keyed by source name."""
+    results = {}
+    tasks_started = datetime.now(timezone.utc)
+    logging.info(f"[TASKS] Starting concurrent execution of {sources} at {tasks_started}")
+
+    async def run_sequential():
+        for name in sources:
+            results[name] = await SOURCE_FETCHERS[name](url, domain)
+
+    try:
+        active_tasks = [asyncio.create_task(SOURCE_FETCHERS[name](url, domain)) for name in sources]
+        try:
+            gathered = await asyncio.wait_for(
+                asyncio.gather(*active_tasks, return_exceptions=True),
+                timeout=60  # 60 second timeout for concurrent execution
+            )
+            results.update(zip(sources, gathered))
+            logging.info("[TASKS] All concurrent tasks completed successfully")
+        except asyncio.TimeoutError:
+            logging.warning("[TASKS] Concurrent execution timed out, falling back to sequential execution")
+            for task in active_tasks:
+                if not task.done():
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        logging.info(f"[TASKS] Successfully cancelled task {task}")
+                    except Exception as e:
+                        logging.error(f"[TASKS] Error cancelling task {task}: {str(e)}")
+            await run_sequential()
+    except Exception as e:
+        logging.error(f"[TASKS] Error during concurrent execution: {str(e)}")
+        logging.info("[TASKS] Starting sequential execution after error")
+        await run_sequential()
+    finally:
+        duration = (datetime.now(timezone.utc) - tasks_started).total_seconds()
+        logging.info(f"[TASKS] All tasks completed (took {duration:.2f} seconds)")
+        driver_pool.cleanup_all()
+        logging.info("[TASKS] WebDriver pool cleaned up")
+
+    # Convert any exceptions returned by gather into error entries
+    for key, result in results.items():
+        if isinstance(result, Exception):
+            logging.error(f"[TASKS] Error in {key} task: {str(result)}")
+            results[key] = [{'type': 'Error', 'error': f'Task failed: {str(result)}'}]
+        else:
+            logging.info(f"[TASKS] Successfully completed {key} task")
+
+    return results
+
+
 @app.route('/analyze', methods=['POST'])
 async def analyze():
     logger.debug("Analyze route called with:")
@@ -99,7 +212,7 @@ async def analyze():
             return jsonify({'error': 'No URL provided'}), 400
         
         url = data['url']
-        search_type = data.get('searchType', 'all')  # Default to 'all' if not specified
+        search_type = data.get('searchType', 'rdap_headers')  # Default skips crt.sh
         logging.info(f"[ANALYZE] Processing {search_type} search for URL: {url}")
         
         if not validators.url(url):
@@ -109,130 +222,10 @@ async def analyze():
         domain = extract_main_domain(url)
         logging.debug(f"Extracted domain: {domain}")
         
-        all_results = {
-            'rdap': [],
-            'headers': [],
-            'certs': []
-        }
-        
         try:
-            # Handle different search types
-            if search_type == 'all':
-                logging.debug("Getting all data types concurrently...")
-                
-                # Define async functions for all data sources
-                async def fetch_rdap():
-                    try:
-                        results = await get_domain_info_async(domain)
-                        return results if results else [{
-                            'type': 'Error',
-                            'error': 'No RDAP data could be found.'
-                        }]
-                    except Exception as e:
-                        logging.error(f"Error getting RDAP data: {str(e)}")
-                        return [{
-                            'type': 'Error',
-                            'error': f'Error retrieving RDAP data: {str(e)}'
-                        }]
-
-                async def fetch_headers():
-                    try:
-                        results = await get_media_dates(url)
-                        return results if results else [{
-                            'type': 'Error',
-                            'error': 'No header data could be found.'
-                        }]
-                    except Exception as e:
-                        logging.error(f"Error getting headers data: {str(e)}")
-                        return [{
-                            'type': 'Error',
-                            'error': f'Error retrieving header data: {str(e)}'
-                        }]
-
-                async def fetch_certs():
-                    try:
-                        success, cert_data = await get_first_certificate(domain)
-                        if success:
-                            return [cert_data]
-                        else:
-                            # Pass through the error from certs.py
-                            return [cert_data]
-                    except Exception as e:
-                        logging.error(f"Error getting certificate data: {str(e)}")
-                        return [{
-                            'type': 'SSL Certificate',
-                            'error': 'Unable to retrieve certificate data',
-                            'status': 'Error',
-                            'message': 'The certificate service is currently unavailable. Please try again later.'
-                        }]
-
-                # Try concurrent execution first
-                tasks_started = datetime.now(timezone.utc)
-                logging.info(f"[TASKS] Starting concurrent execution at {tasks_started}")
-                
-                try:
-                    # Run all three tasks concurrently
-                    rdap_task = asyncio.create_task(fetch_rdap())
-                    headers_task = asyncio.create_task(fetch_headers())
-                    certs_task = asyncio.create_task(fetch_certs())
-                    active_tasks = [rdap_task, headers_task, certs_task]
-                    
-                    try:
-                        # Wait for all tasks with a timeout
-                        all_results['rdap'], all_results['headers'], all_results['certs'] = await asyncio.wait_for(
-                            asyncio.gather(*active_tasks, return_exceptions=True),
-                            timeout=60  # 60 second timeout for concurrent execution
-                        )
-                        logging.info("[TASKS] All concurrent tasks completed successfully")
-                        
-                    except asyncio.TimeoutError:
-                        logging.warning("[TASKS] Concurrent execution timed out, falling back to sequential execution")
-                        # Cancel and clean up any pending tasks
-                        for task in active_tasks:
-                            if not task.done():
-                                task.cancel()
-                                try:
-                                    await task
-                                except asyncio.CancelledError:
-                                    logging.info(f"[TASKS] Successfully cancelled task {task}")
-                                except Exception as e:
-                                    logging.error(f"[TASKS] Error cancelling task {task}: {str(e)}")
-                        
-                        # Run sequentially
-                        logging.info("[TASKS] Starting sequential execution after timeout")
-                        all_results['rdap'] = await fetch_rdap()
-                        all_results['headers'] = await fetch_headers()
-                        all_results['certs'] = await fetch_certs()
-                        
-                except Exception as e:
-                    logging.error(f"[TASKS] Error during concurrent execution: {str(e)}")
-                    # Run sequentially as fallback
-                    logging.info("[TASKS] Starting sequential execution after error")
-                    all_results['rdap'] = await fetch_rdap()
-                    all_results['headers'] = await fetch_headers()
-                    all_results['certs'] = await fetch_certs()
-                
-                finally:
-                    # Clean up and log completion
-                    tasks_completed = datetime.now(timezone.utc)
-                    duration = (tasks_completed - tasks_started).total_seconds()
-                    logging.info(f"[TASKS] All tasks completed at {tasks_completed} (took {duration:.2f} seconds)")
-                    
-                    # Force cleanup of any resources
-                    driver_pool.cleanup_all()
-                    logging.info("[TASKS] WebDriver pool cleaned up")
-
-                # Handle any exceptions from gather
-                for key, result in all_results.items():
-                    if isinstance(result, Exception):
-                        logging.error(f"[TASKS] Error in {key} task: {str(result)}")
-                        all_results[key] = [{
-                            'type': 'Error',
-                            'error': f'Task failed: {str(result)}'
-                        }]
-                    else:
-                        logging.info(f"[TASKS] Successfully completed {key} task")
-                
+            # Combined modes run several sources concurrently
+            if search_type in MODES:
+                all_results = await run_sources(url, domain, MODES[search_type])
                 return jsonify(all_results)
                 
             elif search_type == 'rdap':
